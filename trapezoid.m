@@ -218,7 +218,12 @@ x(:,outOfBounds) = nan;
 
 % Check for any points that are exactly on the upper grid point:
 if sum(t==tGrid(end))>0
-    x(:,t==tGrid(end)) = xGrid(:,end);
+    for kk = 1:k
+        if t(kk)==tGrid(end)
+            x(:,kk) = xGrid(:,end);
+        end
+    end
+    % x(:,t==tGrid(end)) = xGrid(:,end);
 end
 
 end
