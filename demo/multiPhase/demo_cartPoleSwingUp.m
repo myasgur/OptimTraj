@@ -1,4 +1,3 @@
-% function demo_cartPoleSwingUp()
 % demo_cartPoleSwingUp.m
 %
 % Three-phase cart-pole swing-up problem:
@@ -161,36 +160,44 @@ for i = 1:3
     t_all = [t_all, t_i];      %#ok<AGROW>
     x_all = [x_all, x_i];      %#ok<AGROW>
     u_all = [u_all, u_i];      %#ok<AGROW>
-    phBounds(end+1) = t_i(end); %#ok<AGROW>
+    phBounds = [phBounds, t_i(end)]; %#ok<AGROW>
 end
 
-figure('Name','Cart-Pole Swing-Up - Multi-Phase');
+f=figure('Name','Cart-Pole Swing-Up - Multi-Phase');
+
+% Query the base color style ('light' or 'dark')
+highlightColor = 'k';
+if strcmp(f.Theme.BaseColorStyle, 'dark')
+    highlightColor = 'w';
+end
+% Set shared plotting options
+opts = {'Color',highlightColor,'LineStyle','--','LineWidth',0.8};
 
 subplot(3,2,1);
 plot(t_all, x_all(1,:), 'b-'); grid on;
 xlabel('Time (s)'); ylabel('Position (m)'); title('Cart Position');
-drawPhaseLines(phBounds);
+drawPhaseLines(phBounds,opts{:});
 
 subplot(3,2,2);
 plot(t_all, x_all(2,:), 'b-'); grid on;
 xlabel('Time (s)'); ylabel('Velocity (m/s)'); title('Cart Velocity');
-drawPhaseLines(phBounds);
+drawPhaseLines(phBounds,opts{:});
 
 subplot(3,2,3);
 plot(t_all, x_all(3,:)*180/pi, 'r-'); grid on;
 xlabel('Time (s)'); ylabel('Angle (deg)'); title('Pole Angle');
-yline(180,'w--','Inverted');
-drawPhaseLines(phBounds);
+yline(180,'--','Color',highlightColor);
+drawPhaseLines(phBounds,opts{:});
 
 subplot(3,2,4);
 plot(t_all, x_all(4,:)*180/pi, 'r-'); grid on;
 xlabel('Time (s)'); ylabel('Rate (deg/s)'); title('Pole Rate');
-drawPhaseLines(phBounds);
+drawPhaseLines(phBounds,opts{:});
 
 subplot(3,2,[5,6]);
-plot(t_all, u_all(1,:), 'w-'); grid on;
+plot(t_all, u_all(1,:), '-','Color',highlightColor); grid on;
 xlabel('Time (s)'); ylabel('Force (N)'); title('Cart Force (Control)');
-drawPhaseLines(phBounds);
+drawPhaseLines(phBounds,opts{:});
 
 fprintf('\n--- Solution Summary ---\n');
 tFinal = soln.phase(3).grid.time(end);
@@ -199,33 +206,21 @@ fprintf('Phase 2 (hold)     ends at: %.2f s\n', soln.phase(2).grid.time(end));
 fprintf('Phase 3 (return)   ends at: %.2f s\n', tFinal);
 fprintf('Total time: %.2f s\n', tFinal);
 
-% end
-
 
 function dx = cartPoleDynamics(~, x, u, mc, mp, L, g)
-% Equations of motion for cart-pole system.
-%   x = [cart_pos; cart_vel; pole_angle; pole_rate]
-%   u = [cart_force]
-
-q   = x(3,:);   % pole angle
-dq  = x(4,:);   % pole angular rate
-F   = u(1,:);   % cart force
-
-sinQ = sin(q); cosQ = cos(q);
-den  = mc + mp.*sinQ.^2;
-
-ddx  = (F + mp.*sinQ.*(L.*dq.^2 + g.*cosQ)) ./ den;
-ddq  = (-F.*cosQ - mp.*L.*dq.^2.*sinQ.*cosQ - (mc+mp).*g.*sinQ) ./ (L .* den);
-
-dx = [x(2,:); ddx; x(4,:); ddq];
-end
-
-
-function drawPhaseLines(tBounds)
-% Draw vertical dashed lines at phase boundaries
-ax = gca;
-yl = ylim(ax);
-for i = 1:length(tBounds)-1
-    line([tBounds(i) tBounds(i)], yl, 'Color','w','LineStyle','--','LineWidth',0.8);
-end
+    % Equations of motion for cart-pole system.
+    %   x = [cart_pos; cart_vel; pole_angle; pole_rate]
+    %   u = [cart_force]
+    
+    q   = x(3,:);   % pole angle
+    dq  = x(4,:);   % pole angular rate
+    F   = u(1,:);   % cart force
+    
+    sinQ = sin(q); cosQ = cos(q);
+    den  = mc + mp.*sinQ.^2;
+    
+    ddx  = (F + mp.*sinQ.*(L.*dq.^2 + g.*cosQ)) ./ den;
+    ddq  = (-F.*cosQ - mp.*L.*dq.^2.*sinQ.*cosQ - (mc+mp).*g.*sinQ) ./ (L .* den);
+    
+    dx = [x(2,:); ddx; x(4,:); ddq];
 end

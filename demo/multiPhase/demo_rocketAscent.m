@@ -46,7 +46,7 @@ ph1.func.bndObj   = [];
 
 % Bounds
 ph1.bounds.initialTime.low = 0;  ph1.bounds.initialTime.upp = 0;
-ph1.bounds.finalTime.low   = 5;  ph1.bounds.finalTime.upp   = 60;
+ph1.bounds.finalTime.low   = 5;  ph1.bounds.finalTime.upp   = 90;
 
 ph1.bounds.initialState.low = [0; 0; m0];
 ph1.bounds.initialState.upp = [0; 0; m0];
@@ -115,8 +115,8 @@ problem.linkObj = [];
 problem.options.method       = 'trapezoid';
 problem.options.trapezoid.nGrid = 30;
 problem.options.verbose      = 1;
-problem.options.nlpOpt = optimset('Display','iter','MaxFunEvals',5e4,...
-                                  'MaxIter',500,'TolFun',1e-5,'TolCon',1e-5);
+problem.options.nlpOpt = optimset('Display','iter','MaxFunEvals',5e5,...
+                                  'MaxIter',500,'TolFun',1e-5,'TolCon',1e-5,'Algorithm','sqp');
 
 %% -------- Solve -------------------------------------------------------
 soln = optimTraj(problem);
@@ -130,28 +130,63 @@ t2 = soln.phase(2).grid.time;
 x2 = soln.phase(2).grid.state;
 u2 = soln.phase(2).grid.control;
 
-figure('Name','Rocket Ascent - Multi-Phase');
+% Concatenate phases for plotting
+t_all = [];
+x_all = [];
+u_all = [];
+phBounds = [];
+
+for i = 1:length(problem.phase)
+    t_i = soln.phase(i).grid.time;
+    x_i = soln.phase(i).grid.state;
+    u_i = soln.phase(i).grid.control;
+    if i > 1
+        % t_i = t_i(2:end);  % avoid duplicate junction point
+        % x_i = x_i(:,2:end);
+        x_i = [x_i; x_all(3,end)*ones(1,size(x_i,2))]; %#ok<AGROW> % Duplicate final mass and append to phase 2 state history
+        % u_i = u_i(:,2:end);
+    end
+    t_all = [t_all, t_i];      %#ok<AGROW>
+    x_all = [x_all, x_i];      %#ok<AGROW>
+    u_all = [u_all, u_i];      %#ok<AGROW>
+    phBounds = [phBounds, t_i(end)]; %#ok<AGROW>
+end
+
+
+f=figure('Name','Rocket Ascent - Multi-Phase');
+
+% Query the base color style ('light' or 'dark')
+highlightColor = 'k';
+if strcmp(f.Theme.BaseColorStyle, 'dark')
+    highlightColor = 'w';
+end
+% Set shared plotting options
+opts = {'Color',highlightColor,'LineStyle','--','LineWidth',0.8};
 
 subplot(2,2,1); hold on;
-plot(t1, x1(1,:)/1e3, 'b-o', 'MarkerSize',4);
-plot(t2, x2(1,:)/1e3, 'r-o', 'MarkerSize',4);
+drawPhaseLines(phBounds,opts{:});
+plot(t1, x1(1,:)/1e3, 'r-o', 'MarkerSize',4);
+plot(t2, x2(1,:)/1e3, 'b-o', 'MarkerSize',4);
 xlabel('Time (s)'); ylabel('Altitude (km)');
 title('Altitude vs Time');
 legend('Powered','Coast'); grid on;
 
 subplot(2,2,2); hold on;
-plot(t1, x1(2,:), 'b-o', 'MarkerSize',4);
-plot(t2, x2(2,:), 'r-o', 'MarkerSize',4);
+drawPhaseLines(phBounds,opts{:});
+plot(t1, x1(2,:), 'r-o', 'MarkerSize',4);
+plot(t2, x2(2,:), 'b-o', 'MarkerSize',4);
 xlabel('Time (s)'); ylabel('Velocity (m/s)');
 title('Velocity vs Time'); legend('Powered','Coast'); grid on;
 
-subplot(2,2,3);
-plot(t1, x1(3,:), 'b-o', 'MarkerSize',4);
+subplot(2,2,3); hold on
+drawPhaseLines(phBounds,opts{:});
+plot(t_all, x_all(3,:), 'b-o', 'MarkerSize',4);
 xlabel('Time (s)'); ylabel('Mass (kg)');
-title('Vehicle Mass (Phase 1)'); grid on;
+title('Vehicle Mass'); grid on;
 
-subplot(2,2,4);
-plot([t1(1:end-1), t2], [u1(1,1:end-1), u2(1,:)]/1e3, 'k-o', 'MarkerSize',4);
+subplot(2,2,4); hold on
+drawPhaseLines(phBounds,opts{:});
+plot(t_all, u_all/1e3, '-o','Color',highlightColor, 'MarkerSize',4);
 xlabel('Time (s)'); ylabel('Thrust (kN)');
 title('Thrust Profile'); grid on;
 
